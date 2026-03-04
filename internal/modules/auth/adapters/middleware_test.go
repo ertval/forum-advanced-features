@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	authDomain "forum/internal/modules/auth/domain"
+	authPorts "forum/internal/modules/auth/ports"
 	userDomain "forum/internal/modules/user/domain"
 )
 
@@ -38,6 +39,26 @@ func (s *middlewareAuthServiceStub) RefreshSession(ctx context.Context, sessionT
 
 func (s *middlewareAuthServiceStub) GetSession(ctx context.Context, sessionToken string) (*authDomain.Session, error) {
 	return nil, authDomain.ErrSessionNotFound
+}
+
+func (s *middlewareAuthServiceStub) LoginWithOAuth(ctx context.Context, userInfo *authDomain.OAuthUserInfo) (int, *authDomain.Session, error) {
+	return 0, nil, nil
+}
+
+func (s *middlewareAuthServiceStub) LinkOAuthAccount(ctx context.Context, userID int, userInfo *authDomain.OAuthUserInfo) error {
+	return nil
+}
+
+func (s *middlewareAuthServiceStub) UnlinkOAuthAccount(ctx context.Context, userID int, provider authDomain.OAuthProvider) error {
+	return nil
+}
+
+func (s *middlewareAuthServiceStub) GetLinkedOAuthAccounts(ctx context.Context, userID int) ([]*authDomain.OAuthAccount, error) {
+	return nil, nil
+}
+
+func (s *middlewareAuthServiceStub) GetOAuthProvider(providerName authDomain.OAuthProvider) (authPorts.OAuthProvider, bool) {
+	return nil, false
 }
 
 type middlewareUserServiceStub struct{}

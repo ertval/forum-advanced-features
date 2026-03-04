@@ -148,6 +148,26 @@ func (m *mockAuthService) GetSession(ctx context.Context, token string) (*authDo
 	return nil, nil
 }
 
+func (m *mockAuthService) LoginWithOAuth(ctx context.Context, userInfo *authDomain.OAuthUserInfo) (int, *authDomain.Session, error) {
+	return 0, nil, nil
+}
+
+func (m *mockAuthService) LinkOAuthAccount(ctx context.Context, userID int, userInfo *authDomain.OAuthUserInfo) error {
+	return nil
+}
+
+func (m *mockAuthService) UnlinkOAuthAccount(ctx context.Context, userID int, provider authDomain.OAuthProvider) error {
+	return nil
+}
+
+func (m *mockAuthService) GetLinkedOAuthAccounts(ctx context.Context, userID int) ([]*authDomain.OAuthAccount, error) {
+	return nil, nil
+}
+
+func (m *mockAuthService) GetOAuthProvider(providerName authDomain.OAuthProvider) (authPorts.OAuthProvider, bool) {
+	return nil, false
+}
+
 type mockUserService struct {
 	getByIDFunc       func(ctx context.Context, userID int) (*userDomain.User, error)
 	getByPublicIDFunc func(ctx context.Context, publicID string) (*userDomain.User, error)

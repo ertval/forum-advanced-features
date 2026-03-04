@@ -39,6 +39,9 @@ type Config struct {
 	// Security configuration
 	Security SecurityConfig
 
+	// OAuth configuration
+	OAuth OAuthConfig
+
 	// File upload configuration
 	Upload UploadConfig
 }
@@ -86,6 +89,22 @@ type SecurityConfig struct {
 	MinPasswordLength int // Minimum password length
 }
 
+// OAuthConfig contains OAuth provider settings.
+type OAuthConfig struct {
+	// GitHub OAuth settings
+	GitHubClientID     string
+	GitHubClientSecret string
+	GitHubRedirectURL  string
+
+	// Google OAuth settings
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
+
+	// Enable/disable OAuth
+	Enabled bool
+}
+
 // UploadConfig contains file upload settings.
 type UploadConfig struct {
 	MaxSize      int64    // Maximum file size in bytes (default: 20MB)
@@ -128,6 +147,15 @@ func Load() (*Config, error) {
 	cfg.Security.RateLimitRequests = getEnvInt("RATE_LIMIT_REQUESTS", 100)
 	cfg.Security.RateLimitWindow = getEnvDuration("RATE_LIMIT_WINDOW", time.Minute)
 	cfg.Security.MinPasswordLength = getEnvInt("MIN_PASSWORD_LENGTH", 8)
+
+	// OAuth configuration
+	cfg.OAuth.GitHubClientID = getEnvString("OAUTH_GITHUB_CLIENT_ID", "")
+	cfg.OAuth.GitHubClientSecret = getEnvString("OAUTH_GITHUB_CLIENT_SECRET", "")
+	cfg.OAuth.GitHubRedirectURL = getEnvString("OAUTH_GITHUB_REDIRECT_URL", "")
+	cfg.OAuth.GoogleClientID = getEnvString("OAUTH_GOOGLE_CLIENT_ID", "")
+	cfg.OAuth.GoogleClientSecret = getEnvString("OAUTH_GOOGLE_CLIENT_SECRET", "")
+	cfg.OAuth.GoogleRedirectURL = getEnvString("OAUTH_GOOGLE_REDIRECT_URL", "")
+	cfg.OAuth.Enabled = getEnvBool("OAUTH_ENABLED", false)
 
 	cfg.Upload.MaxSize = int64(getEnvInt("UPLOAD_MAX_SIZE_MB", 20)) * 1024 * 1024
 	cfg.Upload.AllowedTypes = []string{"image/jpeg", "image/png", "image/gif"}

@@ -187,6 +187,26 @@ func (m *mockAuthService) GetSession(ctx context.Context, sessionToken string) (
 	return nil, domain.ErrSessionNotFound
 }
 
+func (m *mockAuthService) LoginWithOAuth(ctx context.Context, userInfo *domain.OAuthUserInfo) (int, *domain.Session, error) {
+	return 0, nil, domain.ErrInvalidCredentials
+}
+
+func (m *mockAuthService) LinkOAuthAccount(ctx context.Context, userID int, userInfo *domain.OAuthUserInfo) error {
+	return domain.ErrOAuthAccountNotFound
+}
+
+func (m *mockAuthService) UnlinkOAuthAccount(ctx context.Context, userID int, provider domain.OAuthProvider) error {
+	return domain.ErrOAuthAccountNotFound
+}
+
+func (m *mockAuthService) GetLinkedOAuthAccounts(ctx context.Context, userID int) ([]*domain.OAuthAccount, error) {
+	return nil, nil
+}
+
+func (m *mockAuthService) GetOAuthProvider(name domain.OAuthProvider) (OAuthProvider, bool) {
+	return nil, false
+}
+
 // Additional interface compatibility test
 func TestSessionRepositoryInterface(t *testing.T) {
 	// This test ensures that the SessionRepository interface is properly defined

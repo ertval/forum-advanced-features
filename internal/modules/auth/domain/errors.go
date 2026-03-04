@@ -31,6 +31,27 @@ var (
 
 	// ErrInvalidUsername is returned when username format is invalid.
 	ErrInvalidUsername = errors.New("invalid username: must start with a capital letter and contain only letters (e.g., Alice or Alice Smith)")
+
+	// ErrInvalidOAuthProvider is returned when OAuth provider is not supported.
+	ErrInvalidOAuthProvider = errors.New("unsupported OAuth provider")
+
+	// ErrInvalidOAuthUserID is returned when OAuth provider user ID is missing.
+	ErrInvalidOAuthUserID = errors.New("OAuth provider user ID is required")
+
+	// ErrOAuthAccountNotFound is returned when OAuth account doesn't exist.
+	ErrOAuthAccountNotFound = errors.New("OAuth account not found")
+
+	// ErrOAuthAccountAlreadyLinked is returned when trying to link an already-linked OAuth account.
+	ErrOAuthAccountAlreadyLinked = errors.New("OAuth account is already linked to a user")
+
+	// ErrOAuthEmailConflict is returned when OAuth email is already registered with different auth method.
+	ErrOAuthEmailConflict = errors.New("email is already registered with a different authentication method")
+
+	// ErrInvalidOAuthToken is returned when OAuth token is invalid or expired.
+	ErrInvalidOAuthToken = errors.New("invalid or expired OAuth token")
+
+	// ErrInvalidUserID is returned when user ID is invalid.
+	ErrInvalidUserID = errors.New("invalid user ID")
 )
 
 // PasswordValidationError provides specific feedback about which password

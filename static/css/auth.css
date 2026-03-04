@@ -93,8 +93,79 @@
     .auth-container {
         padding: 1rem;
     }
-    
+
     .auth-form {
         padding: 1.5rem;
+    }
+}
+
+/* OAuth Divider */
+.oauth-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 1.5rem 0;
+    color: #666;
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid #ddd;
+}
+
+.oauth-divider span {
+    padding: 0 10px;
+    font-size: 0.9rem;
+}
+
+/* OAuth Buttons */
+.oauth-buttons {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+.oauth-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.oauth-btn:hover {
+    background: #f5f5f5;
+    border-color: #bbb;
+}
+
+.oauth-btn.github:hover {
+    background: #f0f0f0;
+}
+
+.oauth-btn.google:hover {
+    background: #f8f8f8;
+}
+
+.oauth-icon {
+    width: 20px;
+    height: 20px;
+}
+
+@media (max-width: 600px) {
+    .oauth-buttons {
+        flex-direction: column;
+    }
+
+    .oauth-btn {
+        justify-content: center;
     }
 }

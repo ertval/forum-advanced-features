@@ -34,4 +34,27 @@ type AuthService interface {
 	// GetSession retrieves a session by its token.
 	// Returns the session or an error if not found.
 	GetSession(ctx context.Context, sessionToken string) (*domain.Session, error)
+
+	// OAuth methods
+
+	// LoginWithOAuth authenticates a user via OAuth provider.
+	// Creates a new user if one doesn't exist for this OAuth account.
+	// Returns the user ID and session, or an error if login fails.
+	LoginWithOAuth(ctx context.Context, userInfo *domain.OAuthUserInfo) (userID int, session *domain.Session, err error)
+
+	// LinkOAuthAccount links an OAuth account to an existing user.
+	// Returns an error if the OAuth account is already linked or user doesn't exist.
+	LinkOAuthAccount(ctx context.Context, userID int, userInfo *domain.OAuthUserInfo) error
+
+	// UnlinkOAuthAccount removes an OAuth account from a user.
+	// Returns an error if the account doesn't exist or unlink fails.
+	UnlinkOAuthAccount(ctx context.Context, userID int, provider domain.OAuthProvider) error
+
+	// GetLinkedOAuthAccounts retrieves all OAuth accounts linked to a user.
+	// Returns an empty slice if no accounts are linked.
+	GetLinkedOAuthAccounts(ctx context.Context, userID int) ([]*domain.OAuthAccount, error)
+
+	// GetOAuthProvider retrieves a registered OAuth provider by name.
+	// Returns the provider and true if found, or nil and false if not configured.
+	GetOAuthProvider(name domain.OAuthProvider) (OAuthProvider, bool)
 }

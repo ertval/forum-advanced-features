@@ -45,6 +45,22 @@ func (a authUserAdapter) GetAuthUserByEmail(ctx context.Context, email string) (
 	return &authApp.AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
 }
 
+func (a authUserAdapter) GetByEmail(ctx context.Context, email string) (*authApp.AuthUserRecord, error) {
+	user, err := a.user.GetByEmail(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	return &authApp.AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+}
+
+func (a authUserAdapter) GetByUsername(ctx context.Context, username string) (*authApp.AuthUserRecord, error) {
+	user, err := a.user.GetByUsername(ctx, username)
+	if err != nil {
+		return nil, err
+	}
+	return &authApp.AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+}
+
 // --- Comment Module Adapters ---
 
 // commentPostAdapter maps PostService methods to what the comment module needs.
