@@ -10,6 +10,7 @@ import (
 	authAdapters "forum/internal/modules/auth/adapters"
 	"forum/internal/modules/auth/application"
 	authDomain "forum/internal/modules/auth/domain"
+	authPorts "forum/internal/modules/auth/ports"
 	userAdapters "forum/internal/modules/user/adapters"
 	userApp "forum/internal/modules/user/application"
 	userDomain "forum/internal/modules/user/domain"
@@ -43,6 +44,32 @@ func (a authUserServiceAdapter) GetAuthUserByEmail(ctx context.Context, email st
 		return nil, userDomain.ErrUserNotFound
 	}
 	return &application.AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+}
+
+func (a authUserServiceAdapter) GetByEmail(ctx context.Context, email string) (*application.AuthUserRecord, error) {
+	user, err := a.user.GetByEmail(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, userDomain.ErrUserNotFound
+	}
+	return &application.AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+}
+
+func (a authUserServiceAdapter) GetByUsername(ctx context.Context, username string) (*application.AuthUserRecord, error) {
+	user, err := a.user.GetByUsername(ctx, username)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, userDomain.ErrUserNotFound
+	}
+	return &application.AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+}
+
+func (a authUserServiceAdapter) GetOAuthProvider(providerName authDomain.OAuthProvider) (authPorts.OAuthProvider, bool) {
+	return nil, false
 }
 
 // TestAuthIntegration tests the authentication system end-to-end

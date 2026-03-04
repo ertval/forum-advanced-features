@@ -44,13 +44,24 @@ build:
 # Run the application
 run: build
 	@echo "$(BLUE)Running $(BINARY_NAME)...$(NC)"
-	./$(BINARY_NAME)
+	@if [ -f .env.dev ]; then \
+		echo "$(BLUE)Loading environment from .env.dev...$(NC)"; \
+		bash -c 'set -a && source .env.dev && set +a && ./$(BINARY_NAME)'; \
+	else \
+		./$(BINARY_NAME); \
+	fi
 .PHONY: run
 
 # Run the application with `go run` (no build step)
+# Automatically loads .env.dev if it exists
 go:
 	@echo "$(BLUE)Running with go run ($(MAIN_PACKAGE))...$(NC)"
-	CGO_ENABLED=$(CGO_ENABLED) $(GOCMD) run $(MAIN_PACKAGE)
+	@if [ -f .env.dev ]; then \
+		echo "$(BLUE)Loading environment from .env.dev...$(NC)"; \
+		bash -c 'set -a && source .env.dev && set +a && CGO_ENABLED=$(CGO_ENABLED) $(GOCMD) run $(MAIN_PACKAGE)'; \
+	else \
+		CGO_ENABLED=$(CGO_ENABLED) $(GOCMD) run $(MAIN_PACKAGE); \
+	fi
 .PHONY: go
 
 # Test scripts directory

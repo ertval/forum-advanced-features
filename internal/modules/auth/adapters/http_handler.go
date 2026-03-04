@@ -77,6 +77,9 @@ func (h *HTTPHandler) RegisterRoutes(router *http.ServeMux) {
 	// Register API routes
 	h.RegisterAPIRoutes(router)
 
+	// Register OAuth routes
+	h.RegisterOAuthRoutes(router)
+
 	// Register page routes
 	h.RegisterPageRoutes(router)
 }

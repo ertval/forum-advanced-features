@@ -25,6 +25,7 @@ import (
 // Repositories holds all repository instances.
 type Repositories struct {
 	Session      authPorts.SessionRepository
+	OAuth        authPorts.OAuthRepository
 	User         userPorts.UserRepository
 	Post         postPorts.PostRepository
 	Category     postPorts.CategoryRepository
@@ -41,8 +42,14 @@ func initRepositories(db *sql.DB) (*Repositories, error) {
 		return nil, fmt.Errorf("session repository: %w", err)
 	}
 
+	oauthRepo, err := authAdapters.NewSQLiteOAuthRepository(db)
+	if err != nil {
+		return nil, fmt.Errorf("oauth repository: %w", err)
+	}
+
 	return &Repositories{
 		Session:      sessionRepo,
+		OAuth:        oauthRepo,
 		User:         userAdapters.NewSQLiteUserRepository(db),
 		Post:         postAdapters.NewSQLitePostRepository(db),
 		Category:     postAdapters.NewSQLiteCategoryRepository(db),

@@ -39,3 +39,49 @@ type SessionRepository interface {
 	// This should be called periodically to clean up old sessions.
 	DeleteExpired(ctx context.Context) error
 }
+
+// OAuthRepository defines the data access contract for OAuth accounts.
+// Implementations will provide concrete database operations for OAuth persistence.
+type OAuthRepository interface {
+	// Create stores a new OAuth account in the repository.
+	// Returns an error if the account cannot be created.
+	Create(ctx context.Context, account *domain.OAuthAccount) error
+
+	// GetByProviderUserID retrieves an OAuth account by provider and provider user ID.
+	// Returns ErrOAuthAccountNotFound if the account doesn't exist.
+	GetByProviderUserID(ctx context.Context, provider domain.OAuthProvider, providerUserID string) (*domain.OAuthAccount, error)
+
+	// GetByUserID retrieves all OAuth accounts for a user.
+	// Returns an empty slice if no accounts are found.
+	GetByUserID(ctx context.Context, userID int) ([]*domain.OAuthAccount, error)
+
+	// Update updates an existing OAuth account in the repository.
+	// Returns an error if the account doesn't exist or update fails.
+	Update(ctx context.Context, account *domain.OAuthAccount) error
+
+	// Delete removes an OAuth account from the repository.
+	// Returns an error if the account doesn't exist or deletion fails.
+	Delete(ctx context.Context, publicID string) error
+
+	// DeleteByUserID removes all OAuth accounts for a user.
+	DeleteByUserID(ctx context.Context, userID int) error
+}
+
+// OAuthProvider defines the interface for OAuth provider operations.
+// Implementations handle provider-specific authentication flows.
+type OAuthProvider interface {
+	// Name returns the provider name (e.g., "github", "google").
+	Name() domain.OAuthProvider
+
+	// AuthURL returns the OAuth authorization URL to redirect users to.
+	// The state parameter is used for CSRF protection.
+	AuthURL(state string) string
+
+	// Exchange exchanges the authorization code for tokens and user info.
+	// Returns user info and tokens, or an error if exchange fails.
+	Exchange(ctx context.Context, code string) (*domain.OAuthUserInfo, string, string, error)
+
+	// RefreshToken refreshes an expired access token using the refresh token.
+	// Returns the new access token, new refresh token (if any), and expiration.
+	RefreshToken(ctx context.Context, refreshToken string) (string, string, error)
+}

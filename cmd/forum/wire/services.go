@@ -77,6 +77,41 @@ func initServices(repos *Repositories, cfg *config.Config, lgr *logger.Logger) *
 		cfg.Session.Duration,
 	)
 
+	// Configure OAuth
+	authService.SetOAuthRepository(repos.OAuth)
+
+	// Register OAuth providers if configured
+	if cfg.OAuth.Enabled {
+		// Use provider-specific redirect URLs from config, or default to page-based flow
+		githubRedirectURL := cfg.OAuth.GitHubRedirectURL
+		if githubRedirectURL == "" {
+			githubRedirectURL = "http://localhost:8080/oauth/github/callback"
+		}
+
+		googleRedirectURL := cfg.OAuth.GoogleRedirectURL
+		if googleRedirectURL == "" {
+			googleRedirectURL = "http://localhost:8080/oauth/google/callback"
+		}
+
+		if cfg.OAuth.GitHubClientID != "" && cfg.OAuth.GitHubClientSecret != "" {
+			githubProvider := authAdapters.NewGitHubProvider(
+				cfg.OAuth.GitHubClientID,
+				cfg.OAuth.GitHubClientSecret,
+				githubRedirectURL,
+			)
+			authService.RegisterOAuthProvider(githubProvider)
+		}
+
+		if cfg.OAuth.GoogleClientID != "" && cfg.OAuth.GoogleClientSecret != "" {
+			googleProvider := authAdapters.NewGoogleProvider(
+				cfg.OAuth.GoogleClientID,
+				cfg.OAuth.GoogleClientSecret,
+				googleRedirectURL,
+			)
+			authService.RegisterOAuthProvider(googleProvider)
+		}
+	}
+
 	postService := postApp.NewService(
 		repos.Post, repos.Category, userService, imageHandler, cfg.Upload.MaxSize,
 	)

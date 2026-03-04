@@ -65,21 +65,12 @@ func (m *MockUserService) GetByPublicID(ctx context.Context, publicID string) (*
 	return nil, errors.New("user not found")
 }
 
-func (m *MockUserService) GetByUsername(ctx context.Context, username string) (*userDomain.User, error) {
-	for _, user := range m.users {
-		if user.Username == username {
-			return user, nil
-		}
-	}
-	return nil, errors.New("user not found")
-}
-
-func (m *MockUserService) GetByEmail(ctx context.Context, email string) (*userDomain.User, error) {
+func (m *MockUserService) GetByEmail(ctx context.Context, email string) (*AuthUserRecord, error) {
 	if m.getByEmailError != nil {
 		return nil, m.getByEmailError
 	}
 	if user, exists := m.users[email]; exists {
-		return user, nil
+		return &AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
 	}
 	return nil, errors.New("user not found")
 }
@@ -90,6 +81,15 @@ func (m *MockUserService) GetAuthUserByEmail(ctx context.Context, email string) 
 		return nil, err
 	}
 	return &AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+}
+
+func (m *MockUserService) GetByUsername(ctx context.Context, username string) (*AuthUserRecord, error) {
+	for _, user := range m.users {
+		if user.Username == username {
+			return &AuthUserRecord{ID: user.ID, PasswordHash: user.PasswordHash}, nil
+		}
+	}
+	return nil, errors.New("user not found")
 }
 
 func (m *MockUserService) UpdateRole(ctx context.Context, userID int, newRole userDomain.Role) error {

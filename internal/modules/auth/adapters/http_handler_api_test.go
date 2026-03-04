@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	authDomain "forum/internal/modules/auth/domain"
+	authPorts "forum/internal/modules/auth/ports"
 	"forum/internal/modules/shared/adapters/httpjson"
 )
 
@@ -40,6 +41,26 @@ func (s *registerAPIAuthServiceStub) RefreshSession(ctx context.Context, session
 
 func (s *registerAPIAuthServiceStub) GetSession(ctx context.Context, sessionToken string) (*authDomain.Session, error) {
 	return nil, errors.New("not implemented")
+}
+
+func (s *registerAPIAuthServiceStub) LoginWithOAuth(ctx context.Context, userInfo *authDomain.OAuthUserInfo) (int, *authDomain.Session, error) {
+	return 0, nil, errors.New("not implemented")
+}
+
+func (s *registerAPIAuthServiceStub) LinkOAuthAccount(ctx context.Context, userID int, userInfo *authDomain.OAuthUserInfo) error {
+	return errors.New("not implemented")
+}
+
+func (s *registerAPIAuthServiceStub) UnlinkOAuthAccount(ctx context.Context, userID int, provider authDomain.OAuthProvider) error {
+	return errors.New("not implemented")
+}
+
+func (s *registerAPIAuthServiceStub) GetLinkedOAuthAccounts(ctx context.Context, userID int) ([]*authDomain.OAuthAccount, error) {
+	return nil, errors.New("not implemented")
+}
+
+func (s *registerAPIAuthServiceStub) GetOAuthProvider(providerName authDomain.OAuthProvider) (authPorts.OAuthProvider, bool) {
+	return nil, false
 }
 
 type wrappedSentinelError struct {

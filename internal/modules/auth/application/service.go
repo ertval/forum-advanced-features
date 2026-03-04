@@ -4,11 +4,14 @@ package application
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"html"
 	"log"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"forum/internal/modules/auth/domain"
 	authPort "forum/internal/modules/auth/ports"
@@ -33,14 +36,18 @@ type userService interface {
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 	CreateUser(ctx context.Context, email, username, passwordHash string) (userID int, err error)
 	GetAuthUserByEmail(ctx context.Context, email string) (*AuthUserRecord, error)
+	GetByEmail(ctx context.Context, email string) (*AuthUserRecord, error)
+	GetByUsername(ctx context.Context, username string) (*AuthUserRecord, error)
 }
 
 // Service implements the AuthService interface.
 // It coordinates authentication operations using domain logic and repositories.
 type Service struct {
 	sessionRepo     authPort.SessionRepository
+	oauthRepo       authPort.OAuthRepository
 	userService     userService
 	sessionDuration time.Duration
+	providers       map[domain.OAuthProvider]authPort.OAuthProvider
 }
 
 // NewService creates a new auth service with the required dependencies.
@@ -53,7 +60,24 @@ func NewService(
 		sessionRepo:     sessionRepo,
 		userService:     userService,
 		sessionDuration: sessionDuration,
+		providers:       make(map[domain.OAuthProvider]authPort.OAuthProvider),
 	}
+}
+
+// SetOAuthRepository sets the OAuth repository for the service.
+func (s *Service) SetOAuthRepository(oauthRepo authPort.OAuthRepository) {
+	s.oauthRepo = oauthRepo
+}
+
+// RegisterOAuthProvider registers an OAuth provider for the service.
+func (s *Service) RegisterOAuthProvider(provider authPort.OAuthProvider) {
+	s.providers[provider.Name()] = provider
+}
+
+// GetOAuthProvider retrieves a registered OAuth provider by name.
+func (s *Service) GetOAuthProvider(name domain.OAuthProvider) (authPort.OAuthProvider, bool) {
+	provider, ok := s.providers[name]
+	return provider, ok
 }
 
 // Register creates a new user account.
@@ -328,4 +352,234 @@ func sanitize(input string) string {
 	s = b.String()
 	s = authReSpace.ReplaceAllString(strings.TrimSpace(s), " ")
 	return s
+}
+
+// =============================================================================
+// OAuth Methods
+// =============================================================================
+
+// LoginWithOAuth authenticates a user via OAuth provider.
+// Creates a new user if one doesn't exist for this OAuth account.
+func (s *Service) LoginWithOAuth(ctx context.Context, userInfo *domain.OAuthUserInfo) (userID int, session *domain.Session, err error) {
+	if s.oauthRepo == nil {
+		return 0, nil, logError("OAuth repository not configured")
+	}
+
+	// 1. Check if OAuth account already exists
+	existingAccount, err := s.oauthRepo.GetByProviderUserID(ctx, userInfo.Provider, userInfo.ProviderUserID)
+	if err == nil && existingAccount != nil {
+		// OAuth account exists - log in the user
+		return s.loginExistingOAuthUser(ctx, existingAccount)
+	} else if err != nil && err != domain.ErrOAuthAccountNotFound {
+		return 0, nil, err
+	}
+
+	// 2. OAuth account doesn't exist - check if email is already registered
+	if userInfo.Email != "" {
+		existingUser, err := s.userService.GetByEmail(ctx, userInfo.Email)
+		if err == nil && existingUser != nil {
+			// Email exists - return conflict error (user should login with existing credentials first)
+			return 0, nil, domain.ErrOAuthEmailConflict
+		}
+	}
+
+	// 3. Create new user account
+	username := s.generateUniqueUsername(userInfo.Username, userInfo.Provider)
+	email := userInfo.Email
+	if email == "" {
+		// Some providers don't provide email - generate a placeholder
+		email = userInfo.ProviderUserID + "@" + string(userInfo.Provider) + ".oauth"
+	}
+
+	passwordHash := generateRandomPasswordHash()
+	userID, err = s.userService.CreateUser(ctx, email, username, passwordHash)
+	if err != nil {
+		return 0, nil, err
+	}
+
+	// 4. Create OAuth account record
+	oauthAccount := &domain.OAuthAccount{
+		UserID:         userID,
+		Provider:       userInfo.Provider,
+		ProviderUserID: userInfo.ProviderUserID,
+		Email:          userInfo.Email,
+		Username:       userInfo.Username,
+		AvatarURL:      userInfo.AvatarURL,
+		CreatedAt:      time.Now(),
+		UpdatedAt:      time.Now(),
+	}
+
+	err = s.oauthRepo.Create(ctx, oauthAccount)
+	if err != nil {
+		return 0, nil, err
+	}
+
+	// 5. Create session for the new user
+	return s.createSessionForUser(ctx, userID)
+}
+
+// loginExistingOAuthUser logs in an existing OAuth user.
+func (s *Service) loginExistingOAuthUser(ctx context.Context, account *domain.OAuthAccount) (int, *domain.Session, error) {
+	// Delete existing sessions (one session policy)
+	if err := s.sessionRepo.DeleteByUserID(ctx, account.UserID); err != nil {
+		log.Printf("WARNING: failed to delete existing sessions for user %d: %v", account.UserID, err)
+	}
+
+	return s.createSessionForUser(ctx, account.UserID)
+}
+
+// createSessionForUser creates a new session for the given user ID.
+func (s *Service) createSessionForUser(ctx context.Context, userID int) (int, *domain.Session, error) {
+	sessionToken, err := s.generateSessionToken()
+	if err != nil {
+		return 0, nil, err
+	}
+
+	session := &domain.Session{
+		UserID:    userID,
+		Token:     sessionToken,
+		ExpiresAt: time.Now().Add(s.sessionDuration),
+		CreatedAt: time.Now(),
+		IPAddress: "",
+		UserAgent: "",
+	}
+
+	err = s.sessionRepo.Create(ctx, session)
+	if err != nil {
+		return 0, nil, err
+	}
+
+	return userID, session, nil
+}
+
+// LinkOAuthAccount links an OAuth account to an existing user.
+func (s *Service) LinkOAuthAccount(ctx context.Context, userID int, userInfo *domain.OAuthUserInfo) error {
+	if s.oauthRepo == nil {
+		return logError("OAuth repository not configured")
+	}
+
+	// 1. Check if OAuth account is already linked
+	existing, err := s.oauthRepo.GetByProviderUserID(ctx, userInfo.Provider, userInfo.ProviderUserID)
+	if err == nil && existing != nil {
+		return domain.ErrOAuthAccountAlreadyLinked
+	}
+
+	// 2. Check if user already has this provider linked
+	existingAccounts, err := s.oauthRepo.GetByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, account := range existingAccounts {
+		if account.Provider == userInfo.Provider {
+			return domain.ErrOAuthAccountAlreadyLinked
+		}
+	}
+
+	// 3. Create OAuth account
+	oauthAccount := &domain.OAuthAccount{
+		UserID:         userID,
+		Provider:       userInfo.Provider,
+		ProviderUserID: userInfo.ProviderUserID,
+		Email:          userInfo.Email,
+		Username:       userInfo.Username,
+		AvatarURL:      userInfo.AvatarURL,
+		CreatedAt:      time.Now(),
+		UpdatedAt:      time.Now(),
+	}
+
+	return s.oauthRepo.Create(ctx, oauthAccount)
+}
+
+// UnlinkOAuthAccount removes an OAuth account from a user.
+func (s *Service) UnlinkOAuthAccount(ctx context.Context, userID int, provider domain.OAuthProvider) error {
+	if s.oauthRepo == nil {
+		return logError("OAuth repository not configured")
+	}
+
+	// 1. Get user's OAuth accounts
+	accounts, err := s.oauthRepo.GetByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	// 2. Find the account to unlink
+	var targetAccount *domain.OAuthAccount
+	for _, account := range accounts {
+		if account.Provider == provider {
+			targetAccount = account
+			break
+		}
+	}
+
+	if targetAccount == nil {
+		return domain.ErrOAuthAccountNotFound
+	}
+
+	// 3. Delete the account
+	return s.oauthRepo.Delete(ctx, targetAccount.PublicID)
+}
+
+// GetLinkedOAuthAccounts retrieves all OAuth accounts linked to a user.
+func (s *Service) GetLinkedOAuthAccounts(ctx context.Context, userID int) ([]*domain.OAuthAccount, error) {
+	if s.oauthRepo == nil {
+		return nil, logError("OAuth repository not configured")
+	}
+
+	return s.oauthRepo.GetByUserID(ctx, userID)
+}
+
+// generateUniqueUsername generates a unique username from OAuth info.
+func (s *Service) generateUniqueUsername(baseUsername string, provider domain.OAuthProvider) string {
+	if baseUsername == "" {
+		baseUsername = "User"
+	}
+
+	// Sanitize and format username
+	baseUsername = strings.TrimSpace(baseUsername)
+	if baseUsername == "" {
+		baseUsername = "User"
+	}
+
+	// Capitalize first letter of each word (matching username validation requirements)
+	parts := strings.Fields(baseUsername)
+	for i, part := range parts {
+		if len(part) > 0 {
+			runes := []rune(part)
+			runes[0] = unicode.ToUpper(runes[0])
+			parts[i] = string(runes)
+		}
+	}
+	baseUsername = strings.Join(parts, " ")
+
+	// Check if username exists - if so, append random suffix
+	_, err := s.userService.GetByUsername(context.Background(), baseUsername)
+	if err != nil {
+		return baseUsername // Username is available (error means not found)
+	}
+
+	// Username exists - generate unique suffix
+	for i := 1; i < 1000; i++ {
+		candidate := fmt.Sprintf("%s%d", baseUsername, i)
+		_, err := s.userService.GetByUsername(context.Background(), candidate)
+		if err != nil {
+			return candidate
+		}
+	}
+
+	// Fallback with provider name
+	return fmt.Sprintf("%sUser%d", strings.ReplaceAll(string(provider), "_", ""), time.Now().UnixNano())
+}
+
+// generateRandomPasswordHash generates a random password hash for OAuth users.
+func generateRandomPasswordHash() string {
+	// Generate a random password and hash it
+	randomPassword := fmt.Sprintf("oauth_%d_%s", time.Now().UnixNano(), uuid.Must(uuid.NewV4()).String())
+	hash, _ := bcrypt.GenerateFromPassword([]byte(randomPassword), bcrypt.DefaultCost)
+	return string(hash)
+}
+
+// logError creates an error and logs it.
+func logError(msg string) error {
+	log.Printf("ERROR: %s", msg)
+	return errors.New(msg)
 }
