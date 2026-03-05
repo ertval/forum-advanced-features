@@ -233,7 +233,7 @@ docker-run:
 .PHONY: docker-run
 
 # Docker compose up
-docker-up:
+docker-up: certs
 	@echo "$(BLUE)Starting Docker Compose...$(NC)"
 	@if [ -z "$(DOCKER_COMPOSE_CMD)" ]; then \
 		echo "$(RED)Docker Compose is not available in this environment.$(NC)"; \

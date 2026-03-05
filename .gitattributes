@@ -1,0 +1,40 @@
+# Set default behavior to auto
+* text=auto
+
+# Shell scripts must always have LF line endings
+*.sh text eol=lf
+
+# Env files should have LF to be sourced properly in bash
+.env* text eol=lf
+
+# Go files
+*.go text diff=golang eol=lf
+
+# Makefiles
+Makefile text eol=lf
+[mM]akefile text eol=lf
+
+# Markdown and text files
+*.md text eol=lf
+*.txt text eol=lf
+
+# Docker
+*Dockerfile text eol=lf
+.dockerignore text eol=lf
+
+# Frontend
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.tmpl text eol=lf
+
+# Exclude binary files from text conversions
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary

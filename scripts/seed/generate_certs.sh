@@ -26,6 +26,15 @@ echo -e "${YELLOW}========================================${NC}"
 # Create certificate directory
 mkdir -p "$CERT_DIR"
 
+# Check if certificates already exist
+if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ]; then
+    echo -e "${GREEN}✓ Certificates already exist! Skipping generation.${NC}"
+    echo "  - $CERT_FILE"
+    echo "  - $KEY_FILE"
+    echo "To regenerate, delete these files and run again."
+    exit 0
+fi
+
 # Check if openssl is available
 if ! command -v openssl &> /dev/null; then
     echo -e "${RED}Error: openssl is not installed${NC}"
