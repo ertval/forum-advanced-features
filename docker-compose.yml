@@ -8,6 +8,8 @@ services:
       - ./data:/app/data
       - ./static/uploads:/app/static/uploads
       - ./certs:/app/certs:ro
+    env_file:
+      - .env.dev
     environment:
       - DATABASE_PATH=/app/data/forum.db
       - UPLOAD_DIR=/app/static/uploads
