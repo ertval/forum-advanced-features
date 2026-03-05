@@ -1,5 +1,7 @@
 services:
   forum:
+    container_name: ${COMPOSE_PROJECT_NAME:-forum}
+    image: ${COMPOSE_PROJECT_NAME:-forum}
     build: .
     ports:
       - "8080:8080"
