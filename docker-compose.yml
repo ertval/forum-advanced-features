@@ -11,6 +11,7 @@ services:
     env_file:
       - .env.dev
     environment:
+      - SERVER_HOST=0.0.0.0
       - DATABASE_PATH=/app/data/forum.db
       - UPLOAD_DIR=/app/static/uploads
       - TLS_CERT_FILE=/app/certs/cert.pem
