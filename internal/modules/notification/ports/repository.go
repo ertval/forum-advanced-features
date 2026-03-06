@@ -27,4 +27,11 @@ type NotificationRepository interface {
 
 	// CountUnread returns the number of unread notifications for a user.
 	CountUnread(ctx context.Context, userID int) (int, error)
+
+	// FindExistingByPublicID returns an existing notification matching the criteria, or nil if not found.
+	// Used for deduplication to prevent spam notifications.
+	FindExistingByPublicID(ctx context.Context, userID, actorID int, targetPublicID, notifType string) (*domain.Notification, error)
+
+	// UpdateMessageAndResetRead updates an existing notification's message and sets read=false.
+	UpdateMessageAndResetRead(ctx context.Context, notification *domain.Notification) error
 }

@@ -1,0 +1,45 @@
+{{define "content"}}
+<div class="posts">
+    <h2>Notifications</h2>
+
+    {{if .Notifications}}
+    <div class="notifications-list">
+        {{range .Notifications}}
+        <article class="notification-item {{if not .IsRead}}notification-unread{{end}} notification-type-{{.Type}}">
+            <div class="notification-header">
+                <span class="notification-type">
+                    {{if eq .Type "like"}}
+                        <span class="notification-icon">👍</span> Like
+                    {{else if eq .Type "dislike"}}
+                        <span class="notification-icon">👎</span> Dislike
+                    {{else if eq .Type "comment"}}
+                        <span class="notification-icon">💬</span> Comment
+                    {{else if eq .Type "reply"}}
+                        <span class="notification-icon">↩️</span> Reply
+                    {{end}}
+                </span>
+                <span class="notification-date">{{.CreatedAt.Format "Jan 02, 2006 at 3:04 PM"}}</span>
+            </div>
+            <div class="notification-message">
+                <p>{{.Message}}</p>
+            </div>
+            <div class="notification-footer">
+                {{if .PublicTargetID}}
+                <a class="btn btn-primary btn-small btn-view-post" href="/posts/{{.PublicTargetID}}">View Post</a>
+                {{end}}
+                {{if not .IsRead}}
+                <button class="btn btn-secondary btn-small btn-mark-read" data-notification-id="{{.PublicID}}">Mark as Read</button>
+                {{end}}
+            </div>
+        </article>
+        {{end}}
+    </div>
+    {{else}}
+    <p class="no-notifications">You don't have any notifications yet.</p>
+    {{end}}
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script src="/static/js/notifications.js"></script>
+{{end}}

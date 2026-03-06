@@ -17,6 +17,8 @@ type HTTPHandler struct {
 	userService         userPorts.UserService
 	middlewareProvider  authPorts.AuthMiddleware
 	templates           *platformTemplates.Registry
+	cookieName          string
+	authService         authPorts.AuthService
 }
 
 // ServiceContainer defines the minimal interface needed by this handler.
@@ -24,6 +26,8 @@ type ServiceContainer interface {
 	Notification() ports.NotificationService
 	User() userPorts.UserService
 	AuthMiddleware() authPorts.AuthMiddleware
+	Auth() authPorts.AuthService
+	SessionCookieName() string
 }
 
 // NewHTTPHandler creates a new HTTP handler for notifications with unified dependency injection.
@@ -33,6 +37,8 @@ func NewHTTPHandler(services ServiceContainer, templates *platformTemplates.Regi
 		userService:         services.User(),
 		middlewareProvider:  services.AuthMiddleware(),
 		templates:           templates,
+		cookieName:          services.SessionCookieName(),
+		authService:         services.Auth(),
 	}
 }
 
@@ -40,4 +46,6 @@ func NewHTTPHandler(services ServiceContainer, templates *platformTemplates.Regi
 func (h *HTTPHandler) RegisterRoutes(router *http.ServeMux) {
 	// Register API routes
 	h.RegisterAPIRoutes(router)
+	// Register page routes
+	h.RegisterPageRoutes(router)
 }

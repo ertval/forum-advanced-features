@@ -20,6 +20,8 @@ func NewService(notificationRepo ports.NotificationRepository) *Service {
 }
 
 // CreateNotification creates a new notification for a user.
+// Implements deduplication: if the same actor triggers the same type of notification
+// on the same target, it updates the existing notification instead of creating a new one.
 func (s *Service) CreateNotification(ctx context.Context, userID, actorID int, notifType, message string, targetPublicID string) error {
 	if userID <= 0 || actorID <= 0 {
 		return domain.ErrInvalidUserID
@@ -35,13 +37,27 @@ func (s *Service) CreateNotification(ctx context.Context, userID, actorID int, n
 		return domain.ErrInvalidNotificationType
 	}
 
+	// Check for existing notification (deduplication)
+	// The repository handles resolving the target ID internally
+	existing, err := s.notificationRepo.FindExistingByPublicID(ctx, userID, actorID, targetPublicID, notifType)
+	if err != nil {
+		return err
+	}
+
+	if existing != nil {
+		// Update existing notification instead of creating a new one
+		// This prevents spam when the same user likes/dislikes multiple times
+		existing.Message = message
+		return s.notificationRepo.UpdateMessageAndResetRead(ctx, existing)
+	}
+
 	notification := &domain.Notification{
 		UserID:         userID,
 		ActorID:        actorID,
 		Type:           notifType,
 		Message:        message,
 		IsRead:         false,
-		CreatedAt:      time.Now(),
+		CreatedAt:      time.Now().Local(), // Always use local time consistently
 		PublicTargetID: targetPublicID,
 	}
 

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"forum/internal/modules/notification/domain"
 	"forum/internal/modules/notification/ports"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -16,9 +17,6 @@ import (
 // Notification SQL constants.
 const (
 	insertNotificationColumns = `(public_id, user_id, actor_id, target_id, type, message, read, created_at)`
-
-	insertNotificationWithTimestamp = `INSERT INTO notifications ` + insertNotificationColumns + `
-		VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
 
 	insertNotificationExplicit = `INSERT INTO notifications ` + insertNotificationColumns + `
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -90,19 +88,14 @@ func (r *SQLiteNotificationRepository) Create(ctx context.Context, notification 
 	}
 	notification.TargetID = targetID
 
+	// Always use the timestamp from the notification (set by service layer)
+	// This ensures consistent timezone handling (local time)
 	createdAt := notification.CreatedAt
 	if createdAt.IsZero() {
-		// Keep DB-driven timestamp behavior if not set by service.
-		createdAt = sql.NullTime{}.Time
+		createdAt = time.Now().Local()
 	}
 
-	baseArgs := []any{notification.PublicID, notification.UserID, notification.ActorID, notification.TargetID, notification.Type, notification.Message, notification.IsRead}
-
-	if createdAt.IsZero() {
-		_, err = r.db.ExecContext(ctx, insertNotificationWithTimestamp, baseArgs...)
-	} else {
-		_, err = r.db.ExecContext(ctx, insertNotificationExplicit, append(baseArgs, createdAt)...)
-	}
+	_, err = r.db.ExecContext(ctx, insertNotificationExplicit, append([]any{notification.PublicID, notification.UserID, notification.ActorID, notification.TargetID, notification.Type, notification.Message, notification.IsRead}, createdAt)...)
 	if err != nil {
 		return fmt.Errorf("insert notification: %w", err)
 	}
@@ -180,4 +173,54 @@ func (r *SQLiteNotificationRepository) CountUnread(ctx context.Context, userID i
 		return 0, fmt.Errorf("count unread notifications: %w", err)
 	}
 	return count, nil
+}
+
+// FindExistingByPublicID returns an existing notification matching the criteria, or nil if not found.
+// Used for deduplication to prevent spam notifications.
+func (r *SQLiteNotificationRepository) FindExistingByPublicID(ctx context.Context, userID, actorID int, targetPublicID, notifType string) (*domain.Notification, error) {
+	// First resolve the target public ID to internal ID
+	var targetID int
+	err := r.db.QueryRowContext(ctx, "SELECT id FROM posts WHERE public_id = ?", targetPublicID).Scan(&targetID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("resolve target: %w", err)
+	}
+
+	// Now find the existing notification
+	row := r.db.QueryRowContext(ctx, `
+		SELECT n.id, n.public_id, n.user_id, n.actor_id, n.type, n.message, n.target_id, n.read, n.created_at,
+		       p.public_id as target_public_id, u.public_id as actor_public_id
+		FROM notifications n
+		LEFT JOIN posts p ON n.target_id = p.id
+		LEFT JOIN users u ON n.actor_id = u.id
+		WHERE n.user_id = ? AND n.actor_id = ? AND n.target_id = ? AND n.type = ?
+		ORDER BY n.created_at DESC
+		LIMIT 1
+	`, userID, actorID, targetID, notifType)
+
+	notification, err := scanNotification(row)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("find existing notification: %w", err)
+	}
+
+	return notification, nil
+}
+
+// UpdateMessageAndResetRead updates an existing notification's message and sets read=false.
+// Does NOT modify created_at - the original creation time is preserved.
+func (r *SQLiteNotificationRepository) UpdateMessageAndResetRead(ctx context.Context, notification *domain.Notification) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE notifications 
+		SET message = ?, read = 0
+		WHERE id = ?
+	`, notification.Message, notification.ID)
+	if err != nil {
+		return fmt.Errorf("update notification: %w", err)
+	}
+	return nil
 }

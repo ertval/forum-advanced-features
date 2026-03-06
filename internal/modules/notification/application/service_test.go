@@ -74,6 +74,19 @@ func (m *MockNotificationRepository) Create(ctx context.Context, notification *d
 	return nil
 }
 
+func (m *MockNotificationRepository) FindExistingByPublicID(ctx context.Context, userID, actorID int, targetPublicID, notifType string) (*domain.Notification, error) {
+	// For testing, return nil (no existing notification)
+	return nil, nil
+}
+
+func (m *MockNotificationRepository) UpdateMessageAndResetRead(ctx context.Context, notification *domain.Notification) error {
+	// For testing, just update the message
+	if m.notifications != nil {
+		m.notifications[notification.PublicID] = notification
+	}
+	return nil
+}
+
 func TestService_CreateNotification(t *testing.T) {
 	ctx := context.Background()
 	mockRepo := &MockNotificationRepository{}

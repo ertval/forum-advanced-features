@@ -63,38 +63,54 @@
     }
 
     // Check if we are on the activity page — if so, mark all as read
+    // Note: We do NOT mark as read on /notifications page - user should manually mark them
     var isActivityPage = window.location.pathname === '/activity';
 
-    window.api.request('/api/notifications')
-        .then(function(payload) {
-            var unreadCount = 0;
-            if (typeof payload.unread_count === 'number') {
-                unreadCount = payload.unread_count;
-            } else if (Array.isArray(payload.notifications)) {
-                unreadCount = payload.notifications.reduce(function(total, notification) {
-                    if (notification && notification.is_read === false) {
-                        return total + 1;
-                    }
-                    return total;
-                }, 0);
-            }
+    function fetchAndUpdate() {
+        return window.api.request('/api/notifications')
+            .then(function(payload) {
+                var unreadCount = 0;
+                if (typeof payload.unread_count === 'number') {
+                    unreadCount = payload.unread_count;
+                } else if (Array.isArray(payload.notifications)) {
+                    unreadCount = payload.notifications.reduce(function(total, notification) {
+                        if (notification && notification.is_read === false) {
+                            return total + 1;
+                        }
+                        return total;
+                    }, 0);
+                }
 
-            // On the activity page, mark all notifications as read
-            if (isActivityPage && unreadCount > 0) {
-                window.api.request('/api/notifications/read-all', { method: 'PUT' })
-                    .then(function() {
-                        updateBadges(0);
-                    })
-                    .catch(function() {
-                        updateBadges(unreadCount);
-                    });
-            } else {
-                updateBadges(unreadCount);
-            }
-        })
-        .catch(function() {
-            updateBadges(0);
-        });
+                // Only on the activity page, mark all notifications as read
+                if (isActivityPage && unreadCount > 0) {
+                    return window.api.request('/api/notifications/read-all', { method: 'PUT' })
+                        .then(function() {
+                            updateBadges(0);
+                            return unreadCount;
+                        })
+                        .catch(function() {
+                            updateBadges(unreadCount);
+                            return unreadCount;
+                        });
+                } else {
+                    updateBadges(unreadCount);
+                    return unreadCount;
+                }
+            })
+            .catch(function() {
+                updateBadges(0);
+                return 0;
+            });
+    }
+
+    // Initial fetch
+    fetchAndUpdate();
+
+    // Poll for new notifications every 30 seconds
+    setInterval(fetchAndUpdate, 30000);
+
+    // Expose update function globally for manual triggers
+    window.updateNotificationBadge = fetchAndUpdate;
 })();
 
 // === CLICKABLE CARDS ===

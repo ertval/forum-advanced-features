@@ -41,6 +41,7 @@ var pageTemplates = []platformTemplates.TemplateEntry{
 	{Key: "login", Files: []string{"templates/base.html", "templates/login.html"}},
 	{Key: "register", Files: []string{"templates/base.html", "templates/register.html"}},
 	{Key: "health", Files: []string{"templates/base.html", "templates/health.html"}},
+	{Key: "notifications", Files: []string{"templates/base.html", "templates/notifications.html"}},
 }
 
 // initHandlers creates all HTTP handler instances with unified dependency injection.
